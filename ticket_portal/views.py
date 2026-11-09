@@ -3,6 +3,11 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_POST
 from django.urls import reverse
+from .ai import (
+    SuggestionError,
+    classify_ticket_category,
+    generate_ticket_suggestion,
+)
 from .models import Ticket, TicketReply
 
 
@@ -18,28 +23,41 @@ def submit_ticket(request):
         subject = request.POST.get("subject", "").strip()
         description = request.POST.get("description", "").strip()
         action = request.POST.get("action", "").strip()
+        context = {"subject": subject, "description": description}
 
         if not subject or not description:
-            return render(request, "portal/ticket_submission.html", {
-                "subject": subject,
-                "description": description,
-                "error": "Enter both a subject and description of your problem",
-            })
+            context["error"] = "Enter both a subject and description of your problem"
+            return render(request, "portal/ticket_submission.html", context)
 
         if action == "submit_ticket":
-            ticket = Ticket.objects.create(subject=subject, description=description, created_by=request.user)
+            try:
+                ticket_type = classify_ticket_category(subject, description)
+            except SuggestionError as exc:
+                context["error"] = str(exc)
+                return render(request, "portal/ticket_submission.html", context)
+            ticket = Ticket.objects.create(
+                subject=subject,
+                description=description,
+                ticket_type=ticket_type,
+                created_by=request.user,
+            )
             if request.user.is_staff:
                 return redirect("ticket_view", ticket_id=ticket.id)
-            return render(request, "portal/ticket_submission.html", {
-                "success": "Your ticket was submitted successfully. You can view and reply to it from My Tickets.",
-            })
+            context["success"] = (
+                "Your ticket was submitted successfully. You can view and reply "
+                "to it from My Tickets."
+            )
+            return render(request, "portal/ticket_submission.html", context)
 
         elif action == "ai_suggestion":
-            return render(request, "portal/ticket_submission.html", {
-                "subject": subject,
-                "description": description,
-                "suggestion": "AI stuff here later",
-            })
+            try:
+                context["suggestion"] = generate_ticket_suggestion(
+                    subject,
+                    description,
+                )
+            except SuggestionError as exc:
+                context["error"] = str(exc)
+            return render(request, "portal/ticket_submission.html", context)
 
     return render(request, "portal/ticket_submission.html")
 
@@ -47,8 +65,18 @@ def submit_ticket(request):
 @login_required
 @staff_member_required
 def ticket_list(request):
-    tickets = Ticket.objects.select_related("created_by").order_by("-created_at")
-    return render(request, "portal/ticket_list.html", {"tickets": tickets})
+    tickets = Ticket.objects.select_related("created_by")
+    selected_type = request.GET.get("type", "")
+    valid_types = dict(Ticket.Type.choices)
+    if selected_type in valid_types:
+        tickets = tickets.filter(ticket_type=selected_type)
+    else:
+        selected_type = ""
+    return render(request, "portal/ticket_list.html", {
+        "tickets": tickets.order_by("-created_at"),
+        "ticket_types": Ticket.Type.choices,
+        "selected_type": selected_type,
+    })
 
 
 @login_required
@@ -85,9 +113,22 @@ def ticket_view(request, ticket_id):
     return render(request, "portal/ticket_detail.html", {
         "ticket": ticket,
         "replies": replies,
+        "ticket_types": Ticket.Type.choices,
         "error": error,
         "reply_message": request.POST.get("message", "") if error else "",
     }, status=403 if error and not ticket.is_open else 200)
+
+
+@login_required
+@staff_member_required
+def delete_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, pk=ticket_id)
+    if request.method == "POST":
+        ticket.delete()
+        return redirect("ticket_list")
+    return render(request, "portal/ticket_confirm_delete.html", {
+        "ticket": ticket,
+    })
 
 
 @login_required
@@ -98,6 +139,19 @@ def close_ticket(request, ticket_id):
     if ticket.is_open:
         ticket.is_open = False
         ticket.save(update_fields=["is_open"])
+    return redirect("ticket_view", ticket_id=ticket.id)
+
+
+@login_required
+@staff_member_required
+@require_POST
+def update_ticket_type(request, ticket_id):
+    ticket = get_object_or_404(Ticket, pk=ticket_id)
+    ticket_type = request.POST.get("ticket_type", "")
+    valid_types = dict(Ticket.Type.choices)
+    if ticket_type in valid_types:
+        ticket.ticket_type = ticket_type
+        ticket.save(update_fields=["ticket_type"])
     return redirect("ticket_view", ticket_id=ticket.id)
 
 

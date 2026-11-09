@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Ticket #{{ ticket.id }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="card shadow-sm mx-auto" style="max-width: 650px;">
+        <div class="card-body p-4">
+            <h1 class="h3 mb-3">Delete Ticket #{{ ticket.id }}?</h1>
+            <p>
+                Are you sure you want to permanently delete
+                <strong>{{ ticket.subject }}</strong>?
+                This will also delete all replies on this ticket and cannot be undone.
+            </p>
+            <div class="d-flex gap-2">
+                <form method="post" action="{% url 'delete_ticket' ticket_id=ticket.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete Ticket</button>
+                </form>
+                <a href="{% url 'ticket_view' ticket_id=ticket.id %}" class="btn btn-outline-secondary">
+                    Cancel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -11,6 +11,26 @@
         </div>
     </div>
 
+    <form method="get" class="row g-2 align-items-end mb-4">
+        <div class="col-sm-6 col-md-4">
+            <label for="ticket-type-filter" class="form-label">Filter by type</label>
+            <select name="type" id="ticket-type-filter" class="form-select">
+                <option value="">All types</option>
+                {% for value, label in ticket_types %}
+                    <option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">Filter</button>
+            {% if selected_type %}
+                <a href="{% url 'ticket_list' %}" class="btn btn-outline-secondary">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+
     {% if tickets %}
         <div class="list-group">
             {% for ticket in tickets %}
@@ -23,6 +43,7 @@
                                 </span>
                                 <h2 class="h5 mb-0">{{ ticket.subject }}</h2>
                             </div>
+                            <p class="mb-1"><span class="badge bg-info text-dark">{{ ticket.get_ticket_type_display }}</span></p>
                             <p class="text-muted mb-1">Submitted by {{ ticket.created_by.username }} on {{ ticket.created_at|date:"M d, Y g:i A" }}</p>
                             <p class="mb-0 text-truncate" style="max-width: 700px;">{{ ticket.description }}</p>
                         </div>

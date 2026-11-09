@@ -13,6 +13,13 @@
             <div class="alert alert-success">{{ success }}</div>
         {% endif %}
 
+        {% if suggestion %}
+            <div class="alert alert-info" role="status">
+                <h2 class="h5">AI troubleshooting suggestion</h2>
+                <p class="mb-0">{{ suggestion|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+
         <form method="post">
             {% csrf_token %}
 
@@ -24,6 +31,7 @@
                     id="subject"
                     class="form-control"
                     maxlength="200"
+                    value="{{ subject|default:'' }}"
                     required
                 >
             </div>
@@ -38,7 +46,7 @@
                     class="form-control"
                     rows="5"
                     required
-                ></textarea>
+                >{{ description|default:'' }}</textarea>
             </div>
 
             <div class="d-flex gap-2">
@@ -56,11 +64,53 @@
                     name="action"
                     value="ai_suggestion"
                     class="btn btn-secondary"
+                    id="ai-suggestion-button"
                 >
                     Get AI Suggestion
                 </button>
             </div>
+
+            <div
+                id="ai-suggestion-status"
+                class="alert alert-info mt-3 mb-0"
+                role="status"
+                aria-live="polite"
+                hidden
+            >
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Generating a suggestion locally. The first request may take longer while the AI model loads.
+            </div>
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const aiSuggestionButton = document.getElementById("ai-suggestion-button");
+    const ticketForm = aiSuggestionButton.form;
+    const aiSuggestionStatus = document.getElementById("ai-suggestion-status");
+    let aiSubmissionPending = false;
+
+    ticketForm.addEventListener("submit", (event) => {
+        if (event.submitter !== aiSuggestionButton) {
+            return;
+        }
+
+        if (aiSubmissionPending) {
+            return;
+        }
+
+        event.preventDefault();
+        aiSubmissionPending = true;
+        aiSuggestionStatus.hidden = false;
+        aiSuggestionButton.textContent = "Generating Suggestion...";
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                ticketForm.requestSubmit(aiSuggestionButton);
+            });
+        });
+    });
+</script>
 {% endblock %}

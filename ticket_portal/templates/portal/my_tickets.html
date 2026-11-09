@@ -21,6 +21,7 @@
                                 </span>
                                 <h2 class="h5 mb-0">{{ ticket.subject }}</h2>
                             </div>
+                            <p class="mb-1"><span class="badge bg-info text-dark">{{ ticket.get_ticket_type_display }}</span></p>
                             <p class="text-muted mb-1">Submitted {{ ticket.created_at|date:"M d, Y g:i A" }}</p>
                             <p class="mb-0 text-truncate" style="max-width: 700px;">{{ ticket.description }}</p>
                         </div>

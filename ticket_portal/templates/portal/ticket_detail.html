@@ -27,6 +27,7 @@
                 </form>
             {% endif %}
             {% if request.user.is_staff %}
+                <a href="{% url 'delete_ticket' ticket_id=ticket.id %}" class="btn btn-outline-danger">Delete Ticket</a>
                 <a href="{% url 'ticket_list' %}" class="btn btn-outline-secondary">Back to Ticket View</a>
             {% else %}
                 <a href="{% url 'my_tickets' %}" class="btn btn-outline-secondary">Back to My Tickets</a>
@@ -42,6 +43,25 @@
                     {% if ticket.is_open %}Open{% else %}Closed{% endif %}
                 </span>
             </div>
+            <p class="mb-3">Type: <span class="badge bg-info text-dark">{{ ticket.get_ticket_type_display }}</span></p>
+            {% if request.user.is_staff %}
+                <form method="post" action="{% url 'update_ticket_type' ticket_id=ticket.id %}" class="row g-2 align-items-end mb-3">
+                    {% csrf_token %}
+                    <div class="col-sm-6 col-md-4">
+                        <label for="ticket-type" class="form-label">Categorize ticket</label>
+                        <select name="ticket_type" id="ticket-type" class="form-select">
+                            {% for value, label in ticket_types %}
+                                <option value="{{ value }}" {% if ticket.ticket_type == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-outline-primary">Save Type</button>
+                    </div>
+                </form>
+            {% endif %}
             <p class="text-muted mb-3">{{ ticket.created_at|date:"M d, Y g:i A" }}</p>
             <p class="mb-0">{{ ticket.description }}</p>
         </div>
